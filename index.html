@@ -1,0 +1,124 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>RAN Intelligence • Batch Monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#252431;background:#f7f7fb;font:14px/1.55 Poppins,system-ui,sans-serif}header,.bar,.group{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,.bar{justify-content:space-between}header{background:white;border-bottom:1px solid #e6e4ee;padding:15px 5%}main{margin:26px auto;width:min(90%,1400px)}.brand{font-weight:750;font-size:17px}.mark{background:#7044cf;color:white;border-radius:11px;padding:8px 11px;margin-right:9px}h1,h2,p{margin:0 0 8px}h1{letter-spacing:-1px;font-size:clamp(23px,3vw,32px)}h2{font-size:17px}small,.soft,label{font-size:12px;color:#696679}section,article{background:white;border:1px solid #e7e4ee;padding:20px;border-radius:16px;margin:16px 0}button,input,select{border:1px solid #ddd9e7;border-radius:9px;font:inherit;background:white;color:inherit;padding:9px 13px;max-width:100%}button,select{cursor:pointer}button:hover,button.on,.primary{background:#7044cf;border-color:#7044cf;color:white}button:disabled{opacity:.5;cursor:default}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.kpis article{margin:0}.kpis strong{display:block;font-size:27px;letter-spacing:-1px}.purple{color:#6941c6}.bad{color:#b33d28}.ok{color:#08765c}.scroll{overflow:auto;max-height:420px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:12px;border-bottom:1px solid #eeeaf4}th{position:sticky;top:0;background:#f7f6fb;color:#646074;font-size:12px}tbody tr:hover,tr.chosen{background:#f4efff}td button{padding:3px 8px;color:#6941c6;font-weight:650}.line{display:inline-block;border-radius:50%;width:10px;height:10px;margin-right:5px}#connect{max-width:780px;margin:6vh auto;padding:clamp(16px,4vw,44px)}#connect input[type=text]{display:block;width:100%;margin:5px 0 15px}summary{cursor:pointer;font-weight:600}details{margin:20px 0}#msg{overflow-wrap:anywhere}#plot svg{width:100%;min-width:670px}#legend span{margin-right:16px}#results .bar{margin-bottom:14px}#chartTip{min-height:23px}#alarms td:nth-child(4){white-space:normal;min-width:240px}code{overflow-wrap:anywhere}footer{font-size:12px;color:#737081;margin:20px 0} [hidden]{display:none!important}@media(max-width:750px){.kpis{grid-template-columns:1fr 1fr}section,article{padding:13px}.kpis strong{font-size:21px}header{padding:14px}.brand{font-size:15px}main{width:94%}}
+</style>
+<header><div class="brand"><span class="mark">R</span> RAN Intelligence <small> &nbsp; V8 / 02</small></div><div class="group"><span id="state" class="soft">Belum terhubung</span><button id="exit" hidden>Keluar</button></div></header>
+<main><p id="msg" role="status"></p>
+<section id="connect"><small class="purple">GOOGLE SHEETS &nbsp; / &nbsp; READ ONLY</small><h1>Monitor batch RAN</h1><p>Lihat hasil terakhir dari worker Phase 1. Masuk dengan akun Google yang memiliki akses ke spreadsheet.</p>
+<label>OAuth Client ID • Web application<input type="text" id="cid" autocomplete="off" placeholder="123…apps.googleusercontent.com"></label>
+<label>URL atau ID Google Sheets<input type="text" id="sid" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+<label><input type="checkbox" id="remember"> Ingat kedua ID di browser pribadi ini</label>
+<p class="soft">Izin Google mencakup baca semua spreadsheet yang dapat diakses akun. Aplikasi hanya meminta data dokumen yang dipilih. Token hanya di memori tab. Jangan masukkan private key atau client secret.</p>
+<div class="group"><button id="login" class="primary">Masuk dengan Google</button><button id="demo">Coba demo simulasi</button></div>
+<details><summary>Panduan koneksi pertama</summary><ol><li>Gunakan laman GitHub Pages dari repo tepercaya khusus frontend. Jalankan melalui HTTPS. File lokal hanya untuk demo.</li><li>Di proyek Google Cloud Phase 1, buka Google Auth Platform. Isi Branding dan Audience. Jika External dalam Testing, tambahkan akun sendiri ke Test users.</li><li>Di Data Access, daftarkan scope <code>https://www.googleapis.com/auth/spreadsheets.readonly</code>.</li><li>Clients → Create client → Web application. Isi Authorized JavaScript origins dengan <b id="origin"></b> tanpa path repo. Simpan.</li><li>Tempel Client ID dan URL spreadsheet di atas. Biarkan akses file Restricted. Beri pengguna yang diizinkan peran Viewer.</li></ol></details></section>
+<div id="results" hidden>
+<div class="bar"><div><h1>Ringkasan batch</h1><div id="stamp" class="soft"></div></div><div class="group"><label><input id="auto" type="checkbox" checked> Cek batch tiap 60 detik</label><button id="reload">Muat ulang</button></div></div>
+<div class="kpis" id="cards"></div>
+<section><div class="bar"><h2>Perbandingan site</h2><input id="find" placeholder="Cari Site ID atau nama"></div><div id="sites" class="scroll"></div><small>Snapshot NAV dari NAV_Summary. Tanda — berarti tidak ada nilai valid. Pilih Site ID untuk investigasi.</small></section>
+<section><div class="bar"><div><h2 id="title"></h2><small id="context"></small></div><div class="group"><button id="prev">←</button><select id="pick" aria-label="Site"></select><button id="next">→</button></div></div>
+<div id="metrics" class="group"></div><div class="scroll" id="plot"></div><div id="legend"></div><p id="chartTip" class="soft"></p></section>
+<section><div class="bar"><h2 id="alarmTitle">Alarm</h2><div class="group"><select id="mode"><option value="">Semua status</option><option value="active">Aktif</option><option value="cleared">Cleared</option></select><input id="keyword" placeholder="Cari alarm, sumber, tiket"></div></div><div id="alarms" class="scroll"></div><div class="bar"><button id="back">←</button><small id="page"></small><button id="forward">→</button></div></section>
+<footer>Waktu sesuai ekspor sumber. Refresh membaca hasil publikasi worker terakhir. Gunakan Phase 1 di PC untuk menarik data baru.</footer></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=x=>x==null||String(x).trim()===''||!Number.isFinite(+x)?null:+x,fmt=(x,u='')=>num(x)==null?'—':Number(x).toLocaleString('id-ID',{maximumFractionDigits:2})+u;
+const labels=['NAV (%)','Traffic (GB)','Flash · Traffic (GB)','Flash · TA (m)','Flash · RRC Users'],keys=[['2GNCOO','4GNCOO','5GNCOO'],['4G Traffic (GB)','5G Traffic (GB)'],['Sector1 GB','Sector2 GB','Sector3 GB'],['Avg TA m S1','Avg TA m S2','Avg TA m S3'],['RRC Users S1','RRC Users S2','RRC Users S3']],flash=['Flash_Traffic','Flash_Avg_TA','Flash_RRC_Users'],colors=['#7044cf','#009984','#d46b21'];
+let db,site,token='',sheet='',busy=false,epoch=0,metric=0,pg=0,expiry,timer;
+const nameKey='ran-v8-'+location.pathname;
+$('origin').textContent=location.protocol==='https:'?location.origin:'https://USERNAME.github.io';
+try{let ids=JSON.parse(localStorage.getItem(nameKey));if(ids){$('cid').value=ids[0];$('sid').value=ids[1];$('remember').checked=true}}catch{}
+function message(t,bad=false){$('msg').textContent=t;$('msg').className=bad?'bad':'ok'}
+function reset(reason=''){$('reload').disabled=false;$('find').value=$('keyword').value='';$('sid').value=$('remember').checked?$('sid').value:'';epoch++;token='';sheet='';db=null;busy=false;clearTimeout(expiry);clearInterval(timer);$('results').hidden=$('exit').hidden=true;$('connect').hidden=false;$('state').textContent='Belum terhubung';$('login').disabled=$('demo').disabled=false;for(let k of ['cards','sites','title','context','plot','pick','stamp','chartTip','alarms','alarmTitle','page'])$(k).replaceChildren();message(reason,!!reason)}
+$('exit').onclick=()=>reset();
+async function get(ranges,g){
+ let q=new URLSearchParams({valueRenderOption:'UNFORMATTED_VALUE'});ranges.forEach(r=>q.append('ranges',r));
+ let r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+sheet+'/values:batchGet?'+q,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(45000)});
+ if(g!==epoch)throw Error('Sesi berubah');
+ if(!r.ok){let m=({401:'Sesi berakhir. Masuk kembali.',403:'Akses ditolak. Periksa akun, izin Viewer, dan Sheets API.',404:'Cek ID spreadsheet dan akun.',429:'Kuota sementara penuh. Coba lagi nanti.',400:'Tab belum tersedia. Periksa publikasi Phase 1.'})[r.status]||'Google HTTP '+r.status;if([401,403,404].includes(r.status))reset(m);throw Error(m)}
+ return (await r.json()).valueRanges.map(v=>v.values||[])
+}
+function parse(meta,lists){
+ const ids=lists[0].slice(1).map(r=>r[0]);
+ if(!ids.length||ids.length!==+meta[4]||new Set(ids).size!==ids.length||lists[0].slice(1).some(r=>r[1]!==meta[1]))throw Error('Batch tidak konsisten');
+ const sites=new Map(ids.map(id=>[id,{id,rows:lists.map(()=>[])}]));
+ lists.forEach(([h,...data],i)=>{if(!h?.includes('Site ID'))throw Error('Header Site ID tidak ditemukan');for(const a of data){const r=Object.fromEntries(h.map((c,k)=>[c,a[k]])),s=sites.get(r['Site ID']);if(!s)throw Error('Site lintas batch');s.rows[i].push(r)}});
+ for(const s of sites.values()){
+  if(s.rows[1].length!==1||!s.rows[2].length)throw Error('Ringkasan atau histori site tidak lengkap');
+  s.info=s.rows[1][0];s.alarms=s.rows[3].sort((a,b)=>String(b['First Occurrence']).localeCompare(String(a['First Occurrence'])));
+  s.open=s.alarms.filter(active).length;
+  for(const row of [s.rows[2],...s.rows.slice(4)])row.sort((a,b)=>String(a.Time).localeCompare(String(b.Time)))
+ }
+ return {sites,ids,meta}
+}
+const active=r=>/^(uncleared|open|active|raised)$/i.test(String(r.Status).trim());
+async function refresh(force=false){
+ if(busy||!token)return;let g=epoch;busy=true;$('reload').disabled=true;
+ try{
+ const status=async()=>{let [a]=await get(['Process_Status!A1:E2'],g);if(a[0]?.[0]!=='RAN_BATCH_V1'||a[1]?.[0]!=='READY'||!a[1][1])throw Error('Menunggu batch READY dari Phase 1');return a[1]};
+ let meta=await status();
+ if(g!==epoch)return; if(force||db?.meta[1]!==meta[1]){
+ const ranges=['Request','NAV_Summary','NAV_History','Alarm_History',...(meta[3]==='ALL'?flash:[])];
+ let data=await get(ranges.map(n=>n+'!A:AZ'),g);
+ if((await status())[1]!==meta[1])throw Error('Batch berubah saat dibaca. Klik Muat ulang.');
+ if(g!==epoch)return;show(parse(meta,data))
+ }
+ if(g===epoch){$('state').textContent='Terhubung · '+new Date().toLocaleTimeString('id-ID');message('')}
+ }catch(e){if(g===epoch){if(!db)reset(e.message);else message('Data terakhir masih tampil. '+e.message,true)}}
+ finally{if(g===epoch)busy=false;$('reload').disabled=false}
+}
+$('reload').onclick=()=>refresh(true);
+$('login').onclick=async()=>{
+ let client=$('cid').value.trim(),v=$('sid').value.trim(),id=v.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/)?.[1]||v;
+ if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(client)||!/^[-\w]{20,}$/.test(id))return message('Periksa Client ID dan URL spreadsheet.',true);
+ if(location.protocol!=='https:'&&location.hostname!=='localhost')return message('Buka dari GitHub Pages HTTPS untuk login.',true);
+ if(!window.google?.accounts?.oauth2)return message('Google Identity belum termuat. Cek internet dan refresh.',true);
+ try{if($('remember').checked)localStorage.setItem(nameKey,JSON.stringify([client,id]));else localStorage.removeItem(nameKey)}catch{}
+ let g=++epoch;$('login').disabled=$('demo').disabled=true;message('Menunggu izin Google…');
+ try{google.accounts.oauth2.initTokenClient({client_id:client,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',include_granted_scopes:false,error_callback:()=>reset('Jendela Google ditutup atau diblokir.'),callback:async r=>{
+ if(g!==epoch)return;if(!r.access_token)return reset('Izin Google belum diberikan.');
+ token=r.access_token;sheet=id;message('Membaca batch terbaru…');expiry=setTimeout(()=>reset('Sesi selesai. Masuk kembali.'),Number(r.expires_in||3600)*1000);await refresh(true);if(g===epoch)timer=setInterval(()=>{if(!document.hidden&&$('auto').checked)refresh()},60000)
+ }}).requestAccessToken({prompt:'select_account'})}catch(e){reset(e.message)}
+};
+if(location.protocol==='https:'||location.hostname==='localhost'){let s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';document.head.append(s)}
+function table(head,body){return '<table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'}
+function show(d,demo=false){
+ $("reload").disabled=false;
+ db=d;$('connect').hidden=true;$('results').hidden=$('exit').hidden=false;$('reload').hidden=demo;$('auto').parentElement.hidden=demo;
+ $('state').textContent=demo?'DEMO • DATA SIMULASI':'Terhubung';message('');
+ $('stamp').textContent='Batch '+d.meta[1]+'  /  '+d.meta[2]+'  /  '+d.meta[3];
+ let list=[...d.sites.values()];$('cards').innerHTML=[['Site',list.length],['Alarm aktif',list.reduce((n,s)=>n+s.open,0)],['Total alarm',list.reduce((n,s)=>n+s.alarms.length,0)],['Site tanpa NAV 4G',list.filter(s=>num(s.info['4GNCOO'])==null).length]].map(([k,v])=>'<article><small>'+k+'</small><strong>'+fmt(v)+'</strong></article>').join('');
+ $('pick').innerHTML=d.ids.map(id=>'<option>'+esc(id)+'</option>').join('');$('find').value='';metric=0;choose(d.ids[0])
+}
+function overview(){
+ let q=$('find').value.toUpperCase();$('sites').innerHTML=table(['Site ID','Nama','Region','2G','4G','5G','4G GB / 24h','Aktif','Total'],[...db.sites.values()].filter(s=>(s.id+' '+s.info['Site Name']).toUpperCase().includes(q)).map(s=>'<tr class="'+(site===s?'chosen':'')+'"><td><button>'+esc(s.id)+'</button></td><td>'+esc(s.info['Site Name'])+'</td><td>'+esc(s.info.Region)+'</td>'+keys[0].map(k=>'<td>'+fmt(s.info[k],'%')+'</td>').join('')+'<td>'+fmt(s.info['4G Last 24H (GB)'])+'</td><td class="bad">'+s.open+'</td><td>'+s.alarms.length+'</td></tr>').join(''));
+ $('sites').querySelectorAll('button').forEach(b=>b.onclick=()=>choose(b.textContent))
+}
+function choose(id){site=db.sites.get(id);$('pick').value=id;$('title').textContent=id+' · '+site.info['Site Name'];$('context').textContent='NAV snapshot · '+(site.info['KPI as of']||'—');$('keyword').value=$('mode').value='';pg=0;overview();chart();alarms()}
+$('find').oninput=overview;$('pick').onchange=e=>choose(e.target.value);
+for(const [k,n] of [['prev',-1],['next',1]])$(k).onclick=()=>choose(db.ids[(db.ids.indexOf(site.id)+db.ids.length+n)%db.ids.length]);
+function chart(){
+ $('metrics').innerHTML=labels.slice(0,site.rows.length===7?5:2).map((l,i)=>'<button class="'+(i===metric?'on':'')+'">'+l+'</button>').join('');
+ $('metrics').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{metric=i;chart()});
+ let data=site.rows[metric<2?2:metric+2],ks=keys[metric],max=metric?1:100;
+ for(let r of data)for(let k of ks)max=Math.max(max,num(r[k])??0);
+ const x=i=>65+890*i/Math.max(data.length-1,1), y=v=>212-185*v/max;
+ let svg='<svg viewBox="0 0 1020 260" role="img" aria-label="'+labels[metric]+'">';
+ for(let i=0;i<=4;i++){let v=i*max/4;svg+='<path stroke="#e8e6ef" d="M65 '+y(v)+'h890"/><text x="56" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text>'}
+ ks.forEach((k,j)=>{let path='',prev=null;data.forEach((r,i)=>{let v=num(r[k]);if(v===null){prev=null;return}let t=Date.parse(String(r.Time).replace(' ','T'));path+=(prev!==null&&t-prev===3600000?'L':'M')+x(i)+' '+y(v)+' ';prev=t;svg+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="1.7" fill="'+colors[j]+'"/>'});svg+='<path fill="none" stroke="'+colors[j]+'" stroke-width="1.8" d="'+path+'"/>'});
+ data.forEach((r,i)=>{if(i%Math.max(1,Math.ceil(data.length/6))===0)svg+='<text text-anchor="middle" x="'+x(i)+'" y="238">'+esc(String(r.Time).slice(5,16))+'</text>'});
+ $('plot').innerHTML=svg+'</svg>';$('legend').innerHTML=ks.map((k,i)=>'<span><i class="line" style="background:'+colors[i]+'"></i>'+k+' · '+data.filter(r=>num(r[k])!==null).length+'/'+data.length+'</span>').join('');
+ function tip(r){$('chartTip').textContent=r?r.Time+'  |  '+ks.map(k=>k+'  '+fmt(r[k])).join('  ·  '):'Tidak ada data'}
+ tip(data.at(-1));$('plot').firstChild.onpointermove=e=>{let box=e.currentTarget.getBoundingClientRect();tip(data[Math.max(0,Math.min(data.length-1,Math.round(((e.clientX-box.left)*1020/box.width-65)/890*(data.length-1))))])}
+}
+function alarms(){
+ let head=['First Occurrence','Status','Severity','Alarm Name','Alarm Source','Ticket ID','Clear time'],q=$('keyword').value.toLowerCase(),m=$('mode').value;
+ let rows=site.alarms.filter(r=>(!m||(m==='active'?active(r):r.Status==='Cleared'))&&head.some(k=>String(r[k]??'').toLowerCase().includes(q)));
+ $('alarmTitle').textContent='Alarm · '+site.id+'  ('+rows.length+')';$('alarms').innerHTML=table(head,rows.slice(pg*25,pg*25+25).map(r=>'<tr>'+head.map(k=>'<td>'+esc(r[k]||'—')+'</td>').join('')+'</tr>').join(''));$('back').disabled=!pg;$('forward').disabled=pg*25+25>=rows.length;$('page').textContent=(pg+1)+' / '+Math.max(1,Math.ceil(rows.length/25));$('alarms').scrollTop=0
+}
+$('keyword').oninput=$('mode').onchange=()=>{pg=0;alarms()};$('back').onclick=()=>{pg--;alarms()};$('forward').onclick=()=>{pg++;alarms()};
+$('demo').onclick=()=>{
+ let ids=['DEMO01','DEMO02'],rows=[['Site ID','Time',...keys[0],...keys[1]]],summary=[['Site ID','Site Name','Region',...keys[0],'4G Last 24H (GB)','KPI as of']];
+ ids.forEach((id,j)=>{summary.push([id,'Simulasi '+(j+1),'Demo',100,j?null:100,100,400+j*200,'2026-01-02 23:00']);for(let i=0;i<48;i++)rows.push([id,'2026-01-0'+(1+Math.floor(i/24))+' '+String(i%24).padStart(2,'0')+':00',100,j?null:i>=12&&i<16?45:100,100,20+8*Math.cos(i/4)+j*7,6+Math.sin(i)])});
+ show(parse(['READY','SIMULASI','Data ilustrasi','NAV_ALARM',2],[[['Site ID','Batch_ID'],...ids.map(i=>[i,'SIMULASI'])],summary,rows,[['Site ID','First Occurrence','Alarm Name','Status','Severity'],['DEMO01','2026-01-01 12:05','Link down','Cleared','Major'],['DEMO02','2026-01-01 08:00','Temperature','Uncleared','Minor']]]),true)
+};
+</script></html>
